@@ -1,15 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Diagnostics;
 
 namespace asap3demo
 {
@@ -19,12 +16,37 @@ namespace asap3demo
         private NetworkStream m_Stream;
         private int m_EmulatorLUN = 0;
         private List<string> m_ValueNames = new List<string>();
+        private string[] m_parameters_name;
         private string m_Parameter = "";
+        private string m_Parameter2 = "";
         delegate void SetTextCallback(string text);
+        delegate void SetListViewCallback(string[] text);
+        public int count = 0;
+        bool readFlag=false;
+        private static System.Windows.Forms.Timer timer;
+        Dictionary<string, string[]> recevice_data = new Dictionary<string, string[]>();
+        Dictionary<string, int> channel_list = new Dictionary<string, int>();
+        private bool _isOnline = false;
+
         public FrmASAP3()
         {
             InitializeComponent();
             m_PUMA = new TcpClient();
+        }
+        private void writeListView(string[] log)
+        {
+            if (lvOnlineValue.InvokeRequired)
+            {
+                SetListViewCallback d = new SetListViewCallback(writeListView);
+                lvOnlineValue.Invoke(d,new object[] {log});
+
+            }
+            else
+            {
+                lvOnlineValue.Items.Add(new ListViewItem(log));
+            }
+            
+
         }
         private void WriteLog(string log)
         {
@@ -36,7 +58,8 @@ namespace asap3demo
             else
             {
                 txtLog.AppendText(string.Format("{0}:{1}\r\n", DateTime.Now, log));
-            } 
+            }
+            readFlag = true;
         }
         private void WriteData(byte[] data)
         {
@@ -60,7 +83,7 @@ namespace asap3demo
         private void ReadData()
         {
             //Thread.Sleep(100);
-            byte[] buffer=new byte[1024];
+            byte[] buffer=new byte[2048];
             int len = m_Stream.Read(buffer, 0, buffer.Length);
             while (len > 0)
             {
@@ -87,8 +110,12 @@ namespace asap3demo
                                 Array.Reverse(val);
                                 values[i] = BitConverter.ToSingle(val, 0);
                             }
-                            WriteLog(string.Format("{0}, Value={1}, Minimum value={2}, Maximum value={3}, Minimum Increment={4}",
-                                m_Parameter, values[0], values[1], values[2], values[3]));
+                            string receive_data = string.Format("{0}, Value={1}, Minimum value={2}, Maximum value={3}, Minimum Increment={4}",
+                                m_Parameter, values[0], values[1], values[2], values[3]);
+                            string[] listView_data = new string[5] { m_Parameter,values[0].ToString(), values[1].ToString(), values[2].ToString(), values[3].ToString() };
+                            recevice_data.Add(m_Parameter, listView_data);
+                            WriteLog(receive_data);
+                            writeListView(listView_data);
                             break;
                         case 19:
                             int count = data[6] * 256 + data[7];
@@ -104,6 +131,7 @@ namespace asap3demo
                                     log += string.Format("{0}={1}, ", m_ValueNames[i], value);
                                 }
                                 WriteLog(log);
+                                
                             }
                             break;
                         case 20:
@@ -150,6 +178,7 @@ namespace asap3demo
         private List<byte> GetString(string str)
         {
             List<byte> list = new List<byte>();
+            if (str == null) return list;
             int len = str.Length;
             list.Add((byte)(len / 256));//high
             list.Add((byte)(len % 256));//low
@@ -162,8 +191,8 @@ namespace asap3demo
         private void btnSELECT_Click(object sender, EventArgs e)
         {
             //it's better if this option is unchecked: General->Create new DS at Download within MCS
-            string a2l = "A Top Folder 1\\Demo03";
-            string hex = "Demo03\\Demo03";
+            string a2l = textBox1.Text;
+            string hex = textBox2.Text;
             List<byte> list = new List<byte>();
             list.Add(0);//command: 3
             list.Add(3);
@@ -171,14 +200,53 @@ namespace asap3demo
             list.AddRange(GetString(hex));
             list.Add(0);
             list.Add(0);
+
+
+            List<string> m_ValueNames = new List<string>();
+            foreach (var item in channel_list)
+            {
+                m_ValueNames.Add(item.Key);
+            }
+            int interval = 100;
+            list.Add(0);//command: 12
+            list.Add(12);
+            list.Add((byte)(m_EmulatorLUN / 256));
+            list.Add((byte)(m_EmulatorLUN % 256));
+            list.Add((byte)(interval / 256));
+            list.Add((byte)(interval % 256));
+            list.Add((byte)(m_ValueNames.Count / 256));
+            list.Add((byte)(m_ValueNames.Count % 256));
+            foreach (string name in m_ValueNames)
+                list.AddRange(TransString2Bytes(name));
             WriteData(list.ToArray());
             WriteLog(btnSELECT.Text);
+        }
+
+        /// <summary>
+        /// Transfer string to bytes
+        /// </summary>
+        /// <param name="str"></param>
+        /// <returns></returns>
+        private List<byte> TransString2Bytes(string str)
+        {
+            List<byte> list = new List<byte>();
+            if (str == null) return list;
+            int len = str.Length;
+            list.Add((byte)(len / 256));//high
+            list.Add((byte)(len % 256));//low
+            list.AddRange(Encoding.ASCII.GetBytes(str));
+            if (len % 2 > 0)
+                list.Add(0);//length must be even, not odd
+            return list;
         }
 
         private void btnACQUISITION_Click(object sender, EventArgs e)
         {
             m_ValueNames.Clear();
-            m_ValueNames.Add("Output");
+            foreach (var item in channel_list)
+            {
+                m_ValueNames.Add(item.Key);
+            }
             int interval = 100;
             List<byte> list = new List<byte>();
             list.Add(0);//command: 12
@@ -197,7 +265,6 @@ namespace asap3demo
 
         private void btnGETONLINEVALUE_Click(object sender, EventArgs e)
         {
-            //make sure ASAP3 option is checked: Online->Switch MC-S to online
             List<byte> list = new List<byte>();
             list.Add(0);//command: 19
             list.Add(19);
@@ -207,20 +274,47 @@ namespace asap3demo
 
         private void btnGETPARAMETER_Click(object sender, EventArgs e)
         {
-            m_Parameter = "DEMO_CONSTANT_1";
-            List<byte> list = new List<byte>();
-            list.Add(0);//command: 14
-            list.Add(14);
-            list.Add((byte)(m_EmulatorLUN / 256));
-            list.Add((byte)(m_EmulatorLUN % 256));
-            list.AddRange(GetString(m_Parameter));
-            WriteData(list.ToArray());
-            WriteLog(btnGETPARAMETER.Text);
+            Thread send_thread = new Thread(send_data);
+            send_thread.Start();
         }
+
+        private void send_data()
+        {
+            Stopwatch sw = new Stopwatch();
+            sw.Start();
+            List<byte> list = new List<byte>();
+            foreach (var item in m_parameters_name)
+            {
+                if(item == null) continue;
+                while (!readFlag)
+                {
+                    Thread.Sleep(10);
+                    if (readFlag) break;
+                }
+                list.Add(0);//command: 14
+                list.Add(14);
+                list.Add((byte)(m_EmulatorLUN / 256));
+                list.Add((byte)(m_EmulatorLUN % 256));
+                list.AddRange(GetString(item));
+                getName(item);
+                WriteData(list.ToArray());
+                list.Clear();
+                readFlag = false;
+            }
+            sw.Stop();
+            TimeSpan ts2 = sw.Elapsed;
+            Console.WriteLine("Stopwatch总共花费{0}ms.", ts2.TotalMilliseconds);
+        }
+
+        private void getName(string name)
+        {
+            m_Parameter=name;
+        }
+
 
         private void btnSETPARAMETER_Click(object sender, EventArgs e)
         {
-            float value = 0;
+            float value = 1000;
             m_Parameter = "DEMO_CONSTANT_1";
             List<byte> list = new List<byte>();
             list.Add(0);//command: 15
@@ -232,7 +326,6 @@ namespace asap3demo
             Array.Reverse(val);
             list.AddRange(val);
             WriteData(list.ToArray());
-            WriteLog(btnSETPARAMETER.Text);
         }
         private void btnSELECTTABLE_Click(object sender, EventArgs e)
         {
@@ -252,6 +345,66 @@ namespace asap3demo
             list.Add(50);
             WriteData(list.ToArray());
             WriteLog(btnEXIT.Text);
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            OpenFileDialog openFileDialog = new OpenFileDialog();
+            openFileDialog.Filter = "表格文件|*.csv|所有文件|*.*";
+            openFileDialog.RestoreDirectory = true;
+            openFileDialog.FilterIndex = 1;
+            if (openFileDialog.ShowDialog() == DialogResult.OK)
+            {
+                textBox3.Text = openFileDialog.FileName;
+            }
+
+            try
+            {
+                channel_list = new Dictionary<string, int>();
+                using (StreamReader reader = new StreamReader(textBox3.Text))
+                {
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        string[] parts = line.Split(',');
+                        if (parts.Length >= 2)
+                        {
+                            channel_list.Add(parts[0], int.Parse(parts[1]));
+                        }
+                    }
+                }
+                m_ValueNames.Clear();
+                foreach (var item in channel_list)
+                {
+                    m_ValueNames.Add(item.Key);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("读取文件失败");
+            }
+
+        }
+
+        private void textBox3_Click(object sender, EventArgs e)
+        {
+            OpenFileDialog dlg = new OpenFileDialog();
+            dlg.InitialDirectory = Application.StartupPath;
+            if(dlg.ShowDialog()==DialogResult.OK) { 
+                textBox3.Text = dlg.FileName;
+            }
+            
+        }
+
+        private void btnSwitchOnline_Click(object sender, EventArgs e)
+        {
+            List<byte> list = new List<byte>();
+            list.Add(0);//command: 50
+            list.Add(13);
+            list.Add((byte)(1));//1-online, 0-offline
+            list.Add(0);
+            WriteData(list.ToArray());
+            WriteLog(btnSwitchOnline.Text);
         }
     }
 }
