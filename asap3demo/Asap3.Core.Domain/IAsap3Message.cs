@@ -2,9 +2,9 @@
 {
     public interface IAsap3Message
     {
-        int Length { get; }
-        byte[] RawData { get; }
-        byte CheckSum { get; }
+        public ushort Length { get; }
+        public byte[] RawData { get; }
+        public short CheckSum { get; }
     }
     public interface IAsap3MessageAuSy: IAsap3Message
     {
