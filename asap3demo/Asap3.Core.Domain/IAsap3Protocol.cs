@@ -25,7 +25,7 @@ namespace Asap3.Core.Domain
         /// </summary>
         /// <param name="message"></param>
         /// <returns></returns>
-        Task<bool> SendMessageAysnc(IAsap3Message message);
+        Task<bool> SendMessageAysnc(IAsap3MessageAuSy message);
         /// <summary>
         /// Asynchronously receives the next available message from the underlying source.
         /// </summary>
@@ -45,7 +45,7 @@ namespace Asap3.Core.Domain
         /// </summary>
         /// <param name="message">The ASAP3 message to serialize. Cannot be null.</param>
         /// <returns>A byte array containing the serialized representation of the message.</returns>
-        byte[] CreateMessageBytes(IAsap3Message message);
+        byte[] CreateMessageBytes(IAsap3MessageAuSy message);
         /// <summary>
         /// Occurs when a new ASAP3 message is received.
         /// </summary>

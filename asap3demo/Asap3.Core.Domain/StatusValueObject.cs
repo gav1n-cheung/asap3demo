@@ -15,15 +15,8 @@ namespace Asap3.Core.Domain
     }
 
 
-    public record Status
+    public record struct Status(MessageStatusEnum MessageStatus)
     {
-        public MessageStatusEnum MessageStatus { get; init; }
-
-        public Status(MessageStatusEnum messageStatus)
-        {
-            MessageStatus = messageStatus;
-        }
-
         public static Status FromRaw(byte[] rawData)
         {
             if (rawData is not { Length: >= 4 })
