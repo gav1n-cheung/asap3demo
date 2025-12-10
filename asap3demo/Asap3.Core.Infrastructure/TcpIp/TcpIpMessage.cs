@@ -2,77 +2,38 @@
 
 namespace Asap3.Core.Infrastructure.TcpIp
 {
-    public abstract class TcpIpMessageBase: IAsap3Message
+    public class TcpIpMessageMc : IAsap3MessageMc
     {
-        private byte[] _rawData = Array.Empty<byte>();
-        public ushort Length
-        {
-            get
-            {
-                 return (ushort)_rawData.Length;
-            }
-        }
-        public byte[] RawData
-        {
-            set
-            {
-                if (value == null) throw new ArgumentNullException(nameof(value));
-                _rawData = value;
-            }
-            get
-            {
-                return _rawData;
-            }
-        }
-        public short CheckSum { set; get; } = 0;
-    }
+        public Status Status { get; }
+        public byte[] Data { get; }
 
-    public class TcpIpMessageMc : TcpIpMessageBase,IAsap3MessageMc
-    {
-        private byte[] _data = Array.Empty<byte>();
-        public Status Status { get; init; } = new Status(MessageStatusEnum.Unknown);
-        public byte[] Data
-        {
-            set
-            {
-                if (value == null) throw new ArgumentNullException(nameof(value));
-                _data = value;
-            }
-            get
-            {
-                return _data;
-            }
-        }
+        public ushort Length => (ushort)(6 + Data.Length);
+        public ushort CheckSum { get; }
 
-        public TcpIpMessageMc(Status status, byte[] data)
+        public TcpIpMessageMc(Status status, byte[] data, ushort checksum)
         {
             Data = data;
             Status = status;
+            CheckSum = TcpIpTools.CalculateChecksum(Length, Status.toRaw(Status), data) == checksum ? checksum
+                : throw new ArgumentException(nameof(checksum) + " error: Checksum does not match calculated value.");
         }
     }
 
-    public class TcpIpMessageAuSy : TcpIpMessageBase, IAsap3MessageAuSy
+    public class TcpIpMessageAuSy : IAsap3MessageAuSy
     {
-        private byte[] _parameter = Array.Empty<byte>();
-        public Command Command { get; init; }
+        public Command Command { get; }
 
-        public byte[] Parameter
-        {
-            set
-            {
-                if (value == null) throw new ArgumentNullException(nameof(value));
-                _parameter = value;
-            }
-            get
-            {
-                return _parameter;
-            }
-        }
+        public byte[] Parameter { get; }
+
+        public ushort Length => (ushort)(6 + Parameter.Length);
+
+        public ushort CheckSum { get; }
 
         public TcpIpMessageAuSy(Command command, byte[] parmeter)
         {
             Command = command;
             Parameter = parmeter;
+            CheckSum = TcpIpTools.CalculateChecksum(Length, Command.ToWordRaw(Command), parmeter);
         }
     }
 }

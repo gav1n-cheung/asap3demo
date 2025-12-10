@@ -1,7 +1,6 @@
-﻿
-namespace Asap3.Core.Domain
+﻿namespace Asap3.Core.Domain
 {
-    public enum MessageStatusEnum
+    public enum MessageStatusEnum:ushort
     {
         LastCommandSuccess = 1,
         ShouldReInit = 2,
@@ -36,6 +35,23 @@ namespace Asap3.Core.Domain
                 _ => MessageStatusEnum.Unknown,
             };
             return new Status(status);
+        }
+
+        // calculate raw value from status
+        public static ushort toRaw(Status status)
+        {
+            return status.MessageStatus switch
+            {
+                MessageStatusEnum.LastCommandSuccess => (ushort)0x0000,
+                MessageStatusEnum.ShouldReInit => (ushort)0x2343,
+                MessageStatusEnum.MeasurementTableHasChanged => (ushort)0x2344,
+                MessageStatusEnum.McIsSimulation => (ushort)0x3454,
+                MessageStatusEnum.LastCommandInvaild => (ushort)0x4565,
+                MessageStatusEnum.LastCommandError => (ushort)0xFFFF,
+                MessageStatusEnum.LastCommandHasReviced => (ushort)0xAAAA,
+                MessageStatusEnum.LastCommandIsRepeated => (ushort)0xEEEE,
+                _ => (ushort)0xFFFF
+            };
         }
     }
 }

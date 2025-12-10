@@ -1,4 +1,5 @@
-﻿using Asap3.Core.Domain;
+﻿using System;
+using Asap3.Core.Domain;
 
 namespace Asap3.Core.Infrastructure.TcpIp
 {
@@ -6,32 +7,30 @@ namespace Asap3.Core.Infrastructure.TcpIp
     {
         public byte[] ParseAuSyCommand(IAsap3MessageAuSy message)
         {
-            if (message.Length < 6)
-                throw new ArgumentOutOfRangeException(nameof(message)+" error: Message length must be at least 6 bytes (length, command, checksum)");
-            byte[] commandBytes = new byte[message.Length];
+            if (message == null) throw new ArgumentNullException(nameof(message));
 
-            // Set the bytes message 0 and 1 to the length of the message
-            commandBytes[0] = (byte)((message.Length >> 8) & 0xFF);
-            commandBytes[1] = (byte)(message.Length & 0xFF);
+            byte[] result = new byte[message.Length];
 
-            // Set the byte message 2 and 3 to the command
-            commandBytes[2] = (byte)(Command.ToRaw(message.Command.CommandType) >> 8 & 0xFF);
-            commandBytes[3] = (byte)(Command.ToRaw(message.Command.CommandType) & 0xFF);
+            // Length (big-endian)
+            result[0] = (byte)((message.Length >> 8) & 0xFF);
+            result[1] = (byte)(message.Length & 0xFF);
 
-            // Set the parameter bytes
-            if(message.Parameter == null)
-                throw new ArgumentNullException(nameof(message.Parameter) + " error: Message parameter is null.");
-            if(message.Parameter.Length != message.Length - 6)
-                throw new ArgumentOutOfRangeException(nameof(message.Parameter) + " error: Message parameter length does not match expected length.");
-            message.Parameter.CopyTo(commandBytes, 4);
+            // Command (big-endian)
+            int rawCommand = Command.ToRaw(message.Command.CommandType);
+            result[2] = (byte)((rawCommand >> 8) & 0xFF);
+            result[3] = (byte)(rawCommand & 0xFF);
 
-            // Set the checksum bytes
-            int checksum = CalculateChecksum(commandBytes, message.Length - 2);
-            commandBytes[message.Length - 2] = (byte)((checksum >> 8) & 0xFF);
-            commandBytes[message.Length - 1] = (byte)(checksum & 0xFF);
+            // Copy parameters into result starting at index 4
+            if (message.Parameter != null && message.Parameter.Length > 0)
+            {
+                message.Parameter.CopyTo(result, 4);
+            }
+
+            result[message.Length - 2] = (byte)((message.CheckSum >> 8) & 0xFF);
+            result[message.Length - 1] = (byte)(message.CheckSum & 0xFF);
 
             // Return the complete message bytes
-            return commandBytes;
+            return result;
         }
 
         public IAsap3MessageMc ParseMcMessage(byte[] rawMessage)
@@ -41,30 +40,10 @@ namespace Asap3.Core.Infrastructure.TcpIp
             
             short length = (short)((rawMessage[0] << 8) | rawMessage[1]);
             Status status = Status.FromRaw(new byte[]{ rawMessage[2], rawMessage[3] });
-            short checksum = (short)((rawMessage[length - 2] << 8) | rawMessage[length - 1]);
-            if(checksum != CalculateChecksum(rawMessage, length - 2))
-            {
-                throw new InvalidOperationException("Checksum mismatch in received message.");
-            }
+            ushort checksum = (ushort)((rawMessage[length - 2] << 8) | rawMessage[length - 1]);
             byte[] data = new byte[length - 6];
             Array.Copy(rawMessage, 4, data, 0, data.Length);
-            return new TcpIpMessageMc(status, data);
-        }
-
-        public byte[] ParseMcMessage(IAsap3MessageAuSy rawCommand)
-        {
-            throw new NotImplementedException();
-        }
-
-        private ushort CalculateChecksum(byte[] data, int length)
-        {
-            ushort checksum = 0;
-            for (int i = 0; i < length; i += 2)
-            {
-                ushort word = (ushort)((data[i] << 8) | (i + 1 < length ? data[i + 1] : 0));
-                checksum += word;
-            }
-            return checksum;
+            return new TcpIpMessageMc(status, data,checksum);
         }
     }
 }
