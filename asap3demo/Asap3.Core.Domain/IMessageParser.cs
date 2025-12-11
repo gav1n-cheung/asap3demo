@@ -3,7 +3,7 @@ namespace Asap3.Core.Domain
 {
     public interface IMessageParser
     {
-        public IAsap3MessageMc ParseMcMessage(byte[] rawMessage);
+        public IAsap3MessageMc ParseMcMessage(ReadOnlySpan<byte> rawMessage);
         public byte[] ParseAuSyCommand(IAsap3MessageAuSy rawCommand);
     }
 }

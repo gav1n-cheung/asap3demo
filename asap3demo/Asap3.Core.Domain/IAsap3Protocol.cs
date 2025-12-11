@@ -10,12 +10,12 @@ namespace Asap3.Core.Domain
         /// </summary>
         /// <param name="host">the config of connection</param>
         /// <returns></returns>
-        Task<bool> ConnectAsync(DnsEndPoint host);
+       Task<bool> ConnectAsync(IPEndPoint host);
         /// <summary>
         /// Disconnect from the Asap3 server
         /// </summary>
         /// <returns></returns>
-        Task DisconnectAsync();
+        Task<bool> DisconnectAsync();
         /// <summary>
         /// Gets a value indicating whether the connection to the remote service is currently established.
         /// </summary>
@@ -25,13 +25,13 @@ namespace Asap3.Core.Domain
         /// </summary>
         /// <param name="message"></param>
         /// <returns></returns>
-        Task<bool> SendMessageAysnc(IAsap3MessageAuSy message);
+        Task<bool> SendMessageAsync(byte[] sendMessage);
         /// <summary>
         /// Asynchronously receives the next available message from the underlying source.
         /// </summary>
         /// <returns>A task that represents the asynchronous operation. The task result contains an <see cref="IAsap3Message"/>
         /// instance if a message is available; otherwise, <see langword="null"/>.</returns>
-        Task<IAsap3Message?> ReceiveMessageAsync();
+       Task<byte[]> ReceiveMessageAsync();
         /// <summary>
         /// Parses a binary message from the specified data buffer and returns an object representing the message.
         /// </summary>
