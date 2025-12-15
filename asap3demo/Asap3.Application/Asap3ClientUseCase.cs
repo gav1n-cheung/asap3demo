@@ -9,11 +9,13 @@ namespace Asap3.Application
         private readonly IAsap3Protocol _protocol;
         private uint _errorCount = 0;
         private readonly IMessageParser _messageParser;
+        private readonly ICommandFactory _commandFactory;
 
         public Asap3ClientUseCase(IAsap3ModuleFactory moduleFactory)
         {
             _protocol = moduleFactory.CreateProtocol();
             _messageParser = moduleFactory.CreateMessageParser();
+            _commandFactory = moduleFactory.CreateCommandFactory();
         }
 
         public async Task<bool> ConnectAsync(IPEndPoint host)
