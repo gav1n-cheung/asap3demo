@@ -6,14 +6,14 @@ namespace Asap3.Test
     [TestClass]
     public sealed class Asap3CommandTest
     {
-        private class FakeAsap3MessageAuSy : IAsap3MessageAuSy
+        private class FakeAsap3MessageAuSy :IAsap3CommandAuSy 
         {
-            public short Length { get; set; }
+            public ushort Length { get; set; }
             public byte[] RawData { get; set; }
-            public byte CheckSum { get; set; }
+            public ushort CheckSum { get; set; }
             public Command Command { get; set; }
             public byte[] Parameter { get; set; }
-            public FakeAsap3MessageAuSy(short length, Command command, byte[] parameter)
+            public FakeAsap3MessageAuSy(ushort length, Command command, byte[] parameter)
             {
                 Length = length;
                 Command = command;
@@ -28,10 +28,10 @@ namespace Asap3.Test
         [TestCategory("Asap3Command")]
         public void CreateMessageBytes_CreateCommand_ReturnCorrentLength()
         {
-            var protocol = new TcpIpProtocol();
+            var protocol = new TcpIpProtocol(500);
 
             byte[] pramater = Array.Empty<byte>();
-            short expectedLength = 6;
+            ushort expectedLength = 6;
             var command = new Command(CommandEnum.Init);
 
             var message = new FakeAsap3MessageAuSy(expectedLength, command, pramater);
@@ -45,23 +45,23 @@ namespace Asap3.Test
         [TestCategory("Asap3Command")]
         public void CreateMessageBytes_CreateCommand_ReturnCorrentCommand()
         {
-            var protocol = new TcpIpProtocol();
+            var protocol = new TcpIpProtocol(500);
             byte[] pramater = Array.Empty<byte>();
-            short expectedLength = 6;
+            ushort expectedLength = 6;
             var command = new Command(CommandEnum.Init);
             var message = new FakeAsap3MessageAuSy(expectedLength, command, pramater);
             byte[] result = protocol.CreateMessageBytes(message);
-            short commandValue = 0x0002;
-            Assert.AreEqual(Command.ToRaw(command.CommandType), commandValue);
+            ushort commandValue = 0x0002;
+            Assert.AreEqual(Command.ToWordRaw(command), commandValue);
         }
 
         [TestMethod]
         [TestCategory("Asap3Command")]
         public void CreateMessageBytes_CreateCommand_ReturnCorrentChecksum()
         {
-            var protocol = new TcpIpProtocol();
+            var protocol = new TcpIpProtocol(500);
             byte[] pramater = Array.Empty<byte>();
-            short expectedLength = 6;
+            ushort expectedLength = 6;
             var command = new Command(CommandEnum.Init);
             var message = new FakeAsap3MessageAuSy(expectedLength, command, pramater);
             byte[] result = protocol.CreateMessageBytes(message);
@@ -75,9 +75,9 @@ namespace Asap3.Test
         [TestCategory("Asap3Command")]
         public void CreateMessageBytes_CreateCommandWithParameter_ReturnCorrentLength()
         {
-            var protocol = new TcpIpProtocol();
+            var protocol = new TcpIpProtocol(500);
             byte[] pramater = new byte[] { 0x01, 0x02, 0x03, 0x04 };
-            short expectedLength = 10;
+            ushort expectedLength = 10;
             var command = new Command(CommandEnum.SetParameter);
             var message = new FakeAsap3MessageAuSy(expectedLength, command, pramater);
             byte[] result = protocol.CreateMessageBytes(message);
@@ -90,12 +90,12 @@ namespace Asap3.Test
         [TestMethod]
         public void CreateMessageBytes_CreateCommandWithErrorLength_ThrowException()
         {
-            var protocol = new TcpIpProtocol();
+            var protocol = new TcpIpProtocol(500);
             byte[] pramater = new byte[] { 0x01, 0x02, 0x03, 0x04 };
-            short expectedLength = 10; 
+            ushort expectedLength = 10; 
             var command = new Command(CommandEnum.SetParameter);
             var message = new FakeAsap3MessageAuSy(expectedLength, command, pramater);
-            message.Length = -10;
+            message.Length = 0;
             Assert.Throws<ArgumentOutOfRangeException>(() => protocol.CreateMessageBytes(message));
         }
     }
