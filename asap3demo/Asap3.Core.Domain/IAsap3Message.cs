@@ -5,7 +5,7 @@
         public ushort Length { get; }
         public ushort CheckSum { get; }
     }
-    public interface IAsap3MessageAuSy: IAsap3Message
+    public interface IAsap3CommandAuSy: IAsap3Message
     {
         Command Command { get; }
         byte[] Parameter { get; } 
@@ -14,5 +14,7 @@
     {
         Status Status { get; }
         byte[] Data { get; }
+        public bool CheckNotify();
+        public bool CheckExecuteResult();
     }
 } 
