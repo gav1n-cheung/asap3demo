@@ -31,7 +31,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
         }
     }
 
-    public class  TcpIpCommandAusy: IAsap3CommandAuSy
+    public class TcpIpMessageAuSy : IAsap3CommandAuSy
     {
         public Command Command { get; }
 
@@ -41,7 +41,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
 
         public ushort CheckSum { get; }
 
-        public TcpIpCommandAusy(Command command, byte[] parmeter)
+        public TcpIpMessageAuSy(Command command, byte[] parmeter)
         {
             Command = command;
             Parameter = parmeter;

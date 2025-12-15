@@ -8,7 +8,7 @@
     public interface IAsap3CommandAuSy: IAsap3Message
     {
         Command Command { get; }
-        byte[] Parameter { get; }
+        byte[] Parameter { get; } 
     }
     public interface IAsap3MessageMc: IAsap3Message
     {
