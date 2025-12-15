@@ -38,7 +38,7 @@
         }
 
         // calculate raw value from status
-        public static ushort toRaw(Status status)
+        public static ushort ToRaw(Status status)
         {
             return status.MessageStatus switch
             {
