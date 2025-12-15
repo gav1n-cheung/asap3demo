@@ -80,9 +80,9 @@ namespace Asap3.Core.Infrastructure.TcpIp
             }
         }
 
-        public byte[] CreateMessageBytes(IAsap3MessageAuSy message) => _messageParser.ParseAuSyCommand(message);
-        public IAsap3Message ParseMessage(ReadOnlySpan<byte> data) => _messageParser.ParseMcMessage(data);
-        public async Task<bool> SendMessageAsync(byte[] sendMessage)
+        public byte[] CreateMessageBytes(IAsap3CommandAuSy message) => _messageParser.ParseAuSyCommand(message);
+        public IAsap3MessageMc ParseMessage(ReadOnlySpan<byte> data) => _messageParser.ParseMcMessage(data);
+        public async Task<bool> SendMessageAsync(byte[] sendMessage, CancellationToken ct)
         {
             if (sendMessage == null || sendMessage.Length == 0)
                 throw new ArgumentNullException(nameof(sendMessage)+" is not available.");
@@ -93,7 +93,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
                 throw new InvalidOperationException("NetworkStream is nota available.");
             try
             {
-                await stream.WriteAsync(sendMessage, 0, sendMessage.Length, _lifetimeCts.Token).ConfigureAwait(false);
+                await stream.WriteAsync(sendMessage, 0, sendMessage.Length, ct).ConfigureAwait(false);
                 return true;
             }
             catch (OperationCanceledException)
@@ -110,7 +110,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
             }
         }
 
-        public async Task<byte[]> ReceiveMessageAsync()
+        public async Task<byte[]> ReceiveMessageAsync(CancellationToken ct)
         {
             if (_client == null) throw new OperationCanceledException("The client is not avaliable.");
             var stream = _client.GetStream();
@@ -120,7 +120,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
 
             try
             {
-                int bytesRead = await stream.ReadAsync(buffer, _lifetimeCts.Token).ConfigureAwait(false);
+                int bytesRead = await stream.ReadAsync(buffer, ct).ConfigureAwait(false);
                 if (bytesRead == 0) return Array.Empty<byte>();
                 var result = new byte[bytesRead];
                 Buffer.BlockCopy(buffer, 0, result, 0, bytesRead);
