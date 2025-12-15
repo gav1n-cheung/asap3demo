@@ -21,7 +21,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
 
         public event EventHandler<IAsap3Message>? MessageReceived;
         
-        public TcpIpProtocol(int timeOutMs)
+        public TcpIpProtocol(int timeOutMs = 500)
         {
             _client = new TcpClient();
             _timeoutMs = timeOutMs;
@@ -80,8 +80,6 @@ namespace Asap3.Core.Infrastructure.TcpIp
             }
         }
 
-        public byte[] CreateMessageBytes(IAsap3CommandAuSy message) => _messageParser.ParseAuSyCommand(message);
-        public IAsap3MessageMc ParseMessage(ReadOnlySpan<byte> data) => _messageParser.ParseMcMessage(data);
         public async Task<bool> SendMessageAsync(byte[] sendMessage, CancellationToken ct)
         {
             if (sendMessage == null || sendMessage.Length == 0)
