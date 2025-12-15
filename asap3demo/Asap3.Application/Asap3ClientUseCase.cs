@@ -4,14 +4,16 @@ using System.Net;
 
 namespace Asap3.Application
 {
-    public sealed class IAsap3ClientUseCase
+    public sealed class Asap3ClientUseCase
     {
         private readonly IAsap3Protocol _protocol;
         private uint _errorCount = 0;
+        private readonly IMessageParser _messageParser;
 
-        public IAsap3ClientUseCase(IAsap3Protocol protocol)
+        public Asap3ClientUseCase(IAsap3ModuleFactory moduleFactory)
         {
-            _protocol = protocol ?? throw new ArgumentNullException(nameof(protocol));
+            _protocol = moduleFactory.CreateProtocol();
+            _messageParser = moduleFactory.CreateMessageParser();
         }
 
         public async Task<bool> ConnectAsync(IPEndPoint host)
@@ -32,7 +34,7 @@ namespace Asap3.Application
             )
         {
             // send the command
-            var parload = _protocol.CreateMessageBytes(command);
+            var parload = _messageParser.ParseAuSyCommand(command);
             var sent = await _protocol.SendMessageAsync(parload, ct).ConfigureAwait(false);
             if (!sent) return null;
 
@@ -43,7 +45,7 @@ namespace Asap3.Application
             var notifyBytes = await _protocol.ReceiveMessageAsync(ct).ConfigureAwait(false);
             if (notifyBytes.Length == 0) return null;
 
-            var notifyMessage = _protocol.ParseMessage(notifyBytes);
+            var notifyMessage = _messageParser.ParseMcMessage(notifyBytes);
             if (!notifyMessage.CheckNotify()) throw new InvalidOperationException("Unexpected notify message or correlation mismatch.");
 
             // wait for result
@@ -53,7 +55,7 @@ namespace Asap3.Application
             var resultBytes = await _protocol.ReceiveMessageAsync(ct).ConfigureAwait(false);
             if(resultBytes.Length == 0) return null; 
 
-            var resultMessage = _protocol.ParseMessage(resultBytes);
+            var resultMessage = _messageParser.ParseMcMessage(resultBytes);
             if (!notifyMessage.CheckExecuteResult()) _errorCount++;
             if (_errorCount >= 50) return null;
             return (notifyMessage, resultMessage);
