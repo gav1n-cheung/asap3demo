@@ -25,5 +25,10 @@ namespace Asap3.Core.Infrastructure.TcpIp
         {
             return new TcpIpProtocol();
         }
+
+        public ICommandFactory CreateCommandFactory()
+        {
+            return new TcpIpCommandFactory();
+        }
     }
 }

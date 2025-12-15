@@ -5,5 +5,6 @@ namespace Asap3.Core.Domain
     {
         IAsap3Protocol CreateProtocol();
         IMessageParser CreateMessageParser();
+        ICommandFactory CreateCommandFactory();
     }
 }
