@@ -8,4 +8,14 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Prism.Unity" Version="9.0.537" />
+    <PackageReference Include="Prism.Wpf" Version="9.0.537" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Asap3.Core.Domain\Asap3.Core.Domain.csproj" />
+    <ProjectReference Include="..\Asap3.Core.Infrastructure\Asap3.Core.Infrastructure.csproj" />
+  </ItemGroup>
+
 </Project>
