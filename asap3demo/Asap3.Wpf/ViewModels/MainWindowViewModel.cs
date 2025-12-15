@@ -6,13 +6,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Asap3.Core.Domain;
 using Asap3.UI.Services;
+using Asap3.Application;
 
 namespace Asap3.UI.ViewModels
 {
     public class MainWindowViewModel : BindableBase
     {
-        private readonly IProtocolFactory _protocolFactory;
-        private IAsap3Protocol? _protocol;
+        private readonly ICommandFactory _commandFactory;
+        private readonly IMessageParser _messageParser;
+        private readonly Asap3ClientUseCase _asap3Client;
         private CancellationTokenSource _cts = new();
 
         // Bindings
@@ -37,131 +39,33 @@ namespace Asap3.UI.ViewModels
         private string _busyMessage = string.Empty;
         public string BusyMessage { get => _busyMessage; set => SetProperty(ref _busyMessage, value); }
 
-        // Commands
-        public DelegateCommand ConnectCommand { get; }
-        public DelegateCommand SendCommand { get; }
-        public DelegateCommand ReceiveCommand { get; }
-        public DelegateCommand DisconnectCommand { get; }
-
-        public MainWindowViewModel(IProtocolFactory protocolFactory)
+        public MainWindowViewModel(Asap3ClientUseCase asap3Client, IAsap3ModuleFactory moduleFactory)
         {
-            _protocolFactory = protocolFactory;
-
-            ConnectCommand = new DelegateCommand(async () => await ConnectAsync(), CanExecuteConnect)
-                .ObservesProperty(() => CanConnect);
-            SendCommand = new DelegateCommand(async () => await SendAsync(), () => IsConnected)
-                .ObservesProperty(() => IsConnected);
-            ReceiveCommand = new DelegateCommand(async () => await ReceiveAsync(), () => IsConnected)
-                .ObservesProperty(() => IsConnected);
-            DisconnectCommand = new DelegateCommand(async () => await DisconnectAsync(), () => IsConnected)
-                .ObservesProperty(() => IsConnected);
+            _asap3Client = asap3Client?? throw new ArgumentException(nameof(asap3Client));
+            _commandFactory = moduleFactory?.CreateCommandFactory()??throw new ArgumentException(nameof(moduleFactory));
+            _messageParser = moduleFactory?.CreateMessageParser()??throw new ArgumentException(nameof(moduleFactory));
         }
 
         private bool CanExecuteConnect() => CanConnect;
 
         private async Task ConnectAsync()
         {
-            try
-            {
-                BusyMessage = "Connecting...";
-                CanConnect = false;
+            var host = new IPEndPoint(IPAddress.Parse(ServerIp), ServerPort);
+            await _asap3Client.ConnectAsync(host);
+         }
 
-                _protocol?.Dispose();
-                _protocol = _protocolFactory.Create(TimeoutMs);
-
-                var ep = new IPEndPoint(IPAddress.Parse(ServerIp), ServerPort);
-                var ok = await _protocol.ConnectAsync(ep).ConfigureAwait(false);
-                IsConnected = ok;
-                AppendStatus(ok ? $"Connected to {ServerIp}:{ServerPort}" : "Connect failed");
-            }
-            catch (Exception ex)
-            {
-                AppendStatus($"Connect error: {ex.Message}");
-                IsConnected = false;
-            }
-            finally
-            {
-                BusyMessage = "";
-                CanConnect = !IsConnected;
-            }
+        private async Task DisConnectAsync()
+        {
+            await _asap3Client.DisconnectAsync();
         }
 
-        private async Task SendAsync()
+        private async Task<(IAsap3Message notify, IAsap3Message result)?> SendCommandAndGetResponse(IAsap3CommandAuSy command)
         {
-            if (!IsConnected || _protocol == null) return;
-            try
-            {
-                BusyMessage = "Sending command...";
-
-                CancellationToken ct = new CancellationToken();
-
-                // TODO: 构造你的 AuSy 命令对象
-                IAsap3CommandAuSy command = BuildTestCommand();
-
-                var payload = _protocol.CreateMessageBytes(command);
-                var ok = await _protocol.SendMessageAsync(payload,ct).ConfigureAwait(false);
-                AppendStatus(ok ? "Command sent." : "Send failed.");
-            }
-            catch (Exception ex)
-            {
-                AppendStatus($"Send error: {ex.Message}");
-            }
-            finally
-            {
-                BusyMessage = "";
-            }
-        }
-
-        private async Task ReceiveAsync()
-        {
-            if (!IsConnected || _protocol == null) return;
-            try
-            {
-                BusyMessage = "Receiving...";
-                CancellationToken ct = new CancellationToken();
-                var bytes = await _protocol.ReceiveMessageAsync(ct).ConfigureAwait(false);
-                if (bytes.Length == 0)
-                {
-                    AppendStatus("No data or server closed.");
-                    return;
-                }
-                var msg = _protocol.ParseMessage(bytes);
-                // TODO: 展示/处理 msg
-                AppendStatus($"Received message: {FormatMessage(msg)}");
-            }
-            catch (Exception ex)
-            {
-                AppendStatus($"Receive error: {ex.Message}");
-            }
-            finally
-            {
-                BusyMessage = "";
-            }
-        }
-
-        private async Task DisconnectAsync()
-        {
-            try
-            {
-                BusyMessage = "Disconnecting...";
-                if (_protocol != null)
-                {
-                    await _protocol.DisconnectAsync().ConfigureAwait(false);
-                    _protocol.Dispose();
-                    _protocol = null;
-                }
-                IsConnected = false;
-                CanConnect = true;
-                AppendStatus("Disconnected.");
-            }
-            catch (Exception ex)
-            {
-                AppendStatus($"Disconnect error: {ex.Message}");
-            }
-            finally
-            {
-                BusyMessage = "";
-            }
+            return _asap3Client.SendCommandAndExecuteAsync(
+                 BuildTestCommand(),
+                 TimeSpan.FromMilliseconds(TimeoutMs),
+                 TimeSpan.FromMilliseconds(TimeoutMs),
+                 _cts.Token).Result;
         }
 
         private void AppendStatus(string text)
@@ -172,7 +76,7 @@ namespace Asap3.UI.ViewModels
         private IAsap3CommandAuSy BuildTestCommand()
         {
             // 构造一个最简单的测试命令（替换为你的真实 ASAP3 命令）
-            throw new NotImplementedException("Build your AuSy command here.");
+            return _commandFactory.CreateReadCommand(CommandEnum.Init, new byte[] { 0x00, 0x01, 0x02, 0x03 });
         }
 
         private string FormatMessage(IAsap3Message msg)
