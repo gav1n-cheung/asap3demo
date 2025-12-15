@@ -17,9 +17,21 @@ namespace Asap3.Core.Infrastructure.TcpIp
             CheckSum = TcpIpTools.CalculateChecksum(Length, Status.toRaw(Status), data) == checksum ? checksum
                 : throw new ArgumentException(nameof(checksum) + " error: Checksum does not match calculated value.");
         }
+
+        public bool CheckNotify()
+        {
+            if (Status.MessageStatus == MessageStatusEnum.LastCommandHasReviced) return true;
+            return false;
+        }
+
+        public bool CheckExecuteResult()
+        {
+            if(Status.MessageStatus ==MessageStatusEnum.LastCommandSuccess) return true;
+            return false;
+        }
     }
 
-    public class TcpIpMessageAuSy : IAsap3MessageAuSy
+    public class TcpIpMessageAuSy : IAsap3CommandAuSy
     {
         public Command Command { get; }
 

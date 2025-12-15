@@ -5,7 +5,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
 {
     public class TcpIpMessageParser : IMessageParser
     {
-        public  byte[] ParseAuSyCommand(IAsap3MessageAuSy message)
+        public  byte[] ParseAuSyCommand(IAsap3CommandAuSy message)
         {
             if (message == null) throw new ArgumentNullException(nameof(message));
             byte[] result = new byte[message.Length];
