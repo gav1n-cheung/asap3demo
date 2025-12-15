@@ -14,7 +14,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
         {
             Data = data;
             Status = status;
-            CheckSum = TcpIpTools.CalculateChecksum(Length, Status.toRaw(Status), data) == checksum ? checksum
+            CheckSum = TcpIpTools.CalculateChecksum(Length, Status.ToRaw(Status), data) == checksum ? checksum
                 : throw new ArgumentException(nameof(checksum) + " error: Checksum does not match calculated value.");
         }
 
