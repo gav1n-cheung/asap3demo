@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Asap3.Application\Asap3.Application.csproj" />
     <ProjectReference Include="..\Asap3.Core.Domain\Asap3.Core.Domain.csproj" />
     <ProjectReference Include="..\Asap3.Core.Infrastructure\Asap3.Core.Infrastructure.csproj" />
   </ItemGroup>
