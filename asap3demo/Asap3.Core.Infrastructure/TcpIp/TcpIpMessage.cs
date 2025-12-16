@@ -26,12 +26,12 @@ namespace Asap3.Core.Infrastructure.TcpIp
 
         public bool CheckExecuteResult()
         {
-            if(Status.MessageStatus ==MessageStatusEnum.LastCommandSuccess) return true;
+            if (Status.MessageStatus == MessageStatusEnum.LastCommandSuccess) return true;
             return false;
         }
     }
 
-    public class  TcpIpCommandAusy: IAsap3CommandAuSy
+    public class TcpIpCommandAusy : IAsap3CommandAuSy
     {
         public Command Command { get; }
 

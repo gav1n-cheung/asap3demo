@@ -1,11 +1,10 @@
-﻿using System;
-using Asap3.Core.Domain;
+﻿using Asap3.Core.Domain;
 
 namespace Asap3.Core.Infrastructure.TcpIp
 {
     public class TcpIpMessageParser : IMessageParser
     {
-        public  byte[] ParseAuSyCommand(IAsap3CommandAuSy message)
+        public byte[] ParseAuSyCommand(IAsap3CommandAuSy message)
         {
             if (message == null) throw new ArgumentNullException(nameof(message));
             byte[] result = new byte[message.Length];
@@ -27,16 +26,16 @@ namespace Asap3.Core.Infrastructure.TcpIp
             return result;
         }
 
-        public  IAsap3MessageMc ParseMcMessage(ReadOnlySpan<byte> rawMessage)
+        public IAsap3MessageMc ParseMcMessage(ReadOnlySpan<byte> rawMessage)
         {
-            if (rawMessage.Length<6) throw new ArgumentException(nameof(rawMessage) + " error: Raw message is too short.");
+            if (rawMessage.Length < 6) throw new ArgumentException(nameof(rawMessage) + " error: Raw message is too short.");
 
             short length = (short)((rawMessage[0] << 8) | rawMessage[1]);
-            Status status = Status.FromRaw(new byte[]{ rawMessage[2], rawMessage[3] });
+            Status status = Status.FromRaw(new byte[] { rawMessage[2], rawMessage[3] });
             ushort checksum = (ushort)((rawMessage[length - 2] << 8) | rawMessage[length - 1]);
             byte[] data = new byte[length - 6];
             Array.Copy(rawMessage.ToArray(), 4, data, 0, data.Length);
-            return new TcpIpMessageMc(status, data,checksum);
+            return new TcpIpMessageMc(status, data, checksum);
         }
     }
 }
