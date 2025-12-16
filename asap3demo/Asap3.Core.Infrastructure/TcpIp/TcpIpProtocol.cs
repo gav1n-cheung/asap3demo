@@ -2,7 +2,6 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 
 namespace Asap3.Core.Infrastructure.TcpIp
 {
@@ -20,7 +19,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
         public CancellationToken CancellationToken => _lifetimeCts.Token;
 
         public event EventHandler<IAsap3Message>? MessageReceived;
-        
+
         public TcpIpProtocol(int timeOutMs = 500)
         {
             _client = new TcpClient();
@@ -30,14 +29,19 @@ namespace Asap3.Core.Infrastructure.TcpIp
 
         public async Task<bool> ConnectAsync(IPEndPoint host)
         {
-            using var opCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
-            if (_timeoutMs > 0) opCts.CancelAfter(TimeSpan.FromMilliseconds(_timeoutMs));
+            using var timeoutCts = _lifetimeCts is null
+                ? new CancellationTokenSource()
+                : CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
 
-            var client = _client ?? new TcpClient();
+            // 在这里启动倒计时，计时从此刻开始
+            if (_timeoutMs > 0)
+                timeoutCts.CancelAfter(_timeoutMs);
+
+            var client = _client?.Client == null ? new TcpClient():_client;
 
             try
             {
-                await client.ConnectAsync(host, opCts.Token).ConfigureAwait(false);
+                await client.ConnectAsync(host, timeoutCts.Token).ConfigureAwait(false);
                 _client = client;
                 return true;
             }
@@ -70,7 +74,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
             {
                 try { _client?.Client?.Shutdown(SocketShutdown.Both); }
                 catch (SocketException) { }
-                catch(ObjectDisposedException) { }
+                catch (ObjectDisposedException) { }
                 _client?.Dispose();
                 return Task.FromResult(true);
             }
@@ -83,7 +87,7 @@ namespace Asap3.Core.Infrastructure.TcpIp
         public async Task<bool> SendMessageAsync(byte[] sendMessage, CancellationToken ct)
         {
             if (sendMessage == null || sendMessage.Length == 0)
-                throw new ArgumentNullException(nameof(sendMessage)+" is not available.");
+                throw new ArgumentNullException(nameof(sendMessage) + " is not available.");
             if (_client == null || !_client.Connected)
                 throw new InvalidOperationException("Not connected to server.");
             var stream = _client.GetStream();
@@ -124,9 +128,9 @@ namespace Asap3.Core.Infrastructure.TcpIp
                 Buffer.BlockCopy(buffer, 0, result, 0, bytesRead);
                 return result;
             }
-            catch(OperationCanceledException)
+            catch (OperationCanceledException)
             {
-                return  Array.Empty<byte>();
+                return Array.Empty<byte>();
             }
             catch (IOException)
             {

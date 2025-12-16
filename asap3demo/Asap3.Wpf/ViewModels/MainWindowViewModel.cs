@@ -39,11 +39,25 @@ namespace Asap3.UI.ViewModels
         private string _busyMessage = string.Empty;
         public string BusyMessage { get => _busyMessage; set => SetProperty(ref _busyMessage, value); }
 
+        public DelegateCommand ConnectCommand { get; } 
+        public DelegateCommand SendCommand { get; }
+        public DelegateCommand ReceviceCommand { get; }
+        public DelegateCommand DisconnectCommand { get; }
+
         public MainWindowViewModel(Asap3ClientUseCase asap3Client, IAsap3ModuleFactory moduleFactory)
         {
             _asap3Client = asap3Client?? throw new ArgumentException(nameof(asap3Client));
             _commandFactory = moduleFactory?.CreateCommandFactory()??throw new ArgumentException(nameof(moduleFactory));
             _messageParser = moduleFactory?.CreateMessageParser()??throw new ArgumentException(nameof(moduleFactory));
+
+            ConnectCommand = new DelegateCommand(async () => await ConnectAsync(), CanExecuteConnect)
+                .ObservesProperty(() => CanConnect);
+            SendCommand =new DelegateCommand(async () => await SendCommandAndGetResponse(BuildTestCommand()), () => IsConnected)
+                .ObservesProperty(() => IsConnected);
+            ReceviceCommand = new DelegateCommand(() => { /* Implement receive logic if needed */ }, () => IsConnected)
+                .ObservesProperty(() => IsConnected);
+            DisconnectCommand = new DelegateCommand(async () => await DisConnectAsync(), () => IsConnected)
+                .ObservesProperty(() => IsConnected);
         }
 
         private bool CanExecuteConnect() => CanConnect;
@@ -51,12 +65,20 @@ namespace Asap3.UI.ViewModels
         private async Task ConnectAsync()
         {
             var host = new IPEndPoint(IPAddress.Parse(ServerIp), ServerPort);
-            await _asap3Client.ConnectAsync(host);
-         }
+            if (await _asap3Client.ConnectAsync(host))
+            {
+                IsConnected = true;
+                CanConnect = false;
+            }
+        }
 
         private async Task DisConnectAsync()
         {
-            await _asap3Client.DisconnectAsync();
+            if(await _asap3Client.DisconnectAsync())
+            {
+                IsConnected = false;
+                CanConnect = true;
+            }
         }
 
         private async Task<(IAsap3Message notify, IAsap3Message result)?> SendCommandAndGetResponse(IAsap3CommandAuSy command)
@@ -75,8 +97,7 @@ namespace Asap3.UI.ViewModels
 
         private IAsap3CommandAuSy BuildTestCommand()
         {
-            // 构造一个最简单的测试命令（替换为你的真实 ASAP3 命令）
-            return _commandFactory.CreateReadCommand(CommandEnum.Init, new byte[] { 0x00, 0x01, 0x02, 0x03 });
+            return _commandFactory.CreateReadCommand(CommandEnum.Init, Array.Empty<byte>());
         }
 
         private string FormatMessage(IAsap3Message msg)
